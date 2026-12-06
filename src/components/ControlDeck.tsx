@@ -1,5 +1,6 @@
-import { Loader2, Search, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Loader2, Search, ShieldCheck } from 'lucide-react';
 import type { AnalysisMode, PresetSummary, TargetRegion } from '../../shared/types';
+import { WorldRouteMap } from './WorldRouteMap';
 
 interface ControlDeckProps {
   mode: AnalysisMode;
@@ -10,6 +11,7 @@ interface ControlDeckProps {
   forceLive: boolean;
   useZhida: boolean;
   loading: boolean;
+  onModeSwitch: (mode: AnalysisMode) => void;
   onRegionChange: (region: TargetRegion) => void;
   onQueryChange: (query: string) => void;
   onToggleForceLive: (value: boolean) => void;
@@ -19,10 +21,10 @@ interface ControlDeckProps {
 }
 
 const REGIONS: Array<{ value: TargetRegion; label: string }> = [
-  { value: 'us_eu', label: '欧美市场（美 / 欧 / 英）' },
-  { value: 'sea', label: '东南亚（新 / 马 / 泰 / 越）' },
-  { value: 'gba_hk', label: '粤港澳双城与转口' },
-  { value: 'mea_latam', label: '中东与拉美新兴市场' },
+  { value: 'us_eu', label: '欧美航线（美 / 欧 / 英）' },
+  { value: 'sea', label: '东南亚航线（新 / 马 / 泰 / 越）' },
+  { value: 'gba_hk', label: '粤港澳双城与离岸转口' },
+  { value: 'mea_latam', label: '中东与拉美新兴航线' },
 ];
 
 export function ControlDeck({
@@ -34,6 +36,7 @@ export function ControlDeck({
   forceLive,
   useZhida,
   loading,
+  onModeSwitch,
   onRegionChange,
   onQueryChange,
   onToggleForceLive,
@@ -44,117 +47,173 @@ export function ControlDeck({
   const isInquiry = mode === 'inquiry';
 
   return (
-    <section className="panel deck">
-      <div className="deck-head">
-        <div>
-          <h1 className="deck-title">
-            {isInquiry
-              ? '粘贴海外英文询盘，3 秒照出骗样、套价与账期陷阱'
-              : '输入出海品类与目标航线，让全网公开情报与知乎内行实测当面对质'}
-          </h1>
-          <p className="deck-desc">
-            {isInquiry
-              ? '结合外贸风控规则与知乎十年实务避坑经验，拆解买家破绽并自动生成不卑不亢的反试探英文回复。'
-              : '打破“只看宏观蓝海却不知退货与认证暗礁”的信息不对称，输出五维通航雷达、双源冲突对撞与出海行动包。'}
-          </p>
-        </div>
-      </div>
+    <section className="command-hero" data-enter="true" aria-label="海镜舰桥指挥舱">
+      <div className="command-hero-bg" aria-hidden="true" />
+      <div className="command-hero-inner">
+        <div className="hero-grid">
+          <div className="hero-left">
+            <div className="hero-kicker mono">
+              <span className="pulse-beacon" />
+              GREATER BAY AREA · DUAL-SOURCE TRADE INTELLIGENCE
+            </div>
 
-      <form
-        className={`deck-form ${isInquiry ? 'inquiry-mode' : ''}`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmit();
-        }}
-      >
-        <select
-          className="field-select"
-          value={region}
-          onChange={(e) => onRegionChange(e.target.value as TargetRegion)}
-          aria-label="选择目标市场"
-        >
-          {REGIONS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
+            <h1 className="hero-serif-title">
+              {isInquiry
+                ? '三秒透视海外询盘，拦截骗样与赊销坏账'
+                : '让全网公开口径与知乎一线实测当面对质'}
+            </h1>
 
-        {isInquiry ? (
-          <textarea
-            className="field-textarea"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="直接粘贴海外买家发来的英文/中文询盘邮件正文，例如要求免样、OA 60 天账期、急单报底价等..."
-          />
-        ) : (
-          <input
-            type="text"
-            className="field-input"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="输入产品品类或出海计划，例如：深圳户外移动电源、便携咖啡机、AI 宠物硬件..."
-          />
-        )}
+            <p className="hero-lead">
+              {isInquiry
+                ? '专为粤港澳大湾区外贸工厂与品牌出海团队打造：逐词批注买家英文邮件里的隐蔽陷阱，自动生成守住 30% 定金底线的专业反试探回函。'
+                : '拒绝轻信“纸面毛利 65%”的招商话术。并行拉取海外政策数据与知乎深圳工程师、跨境大卖的血泪复盘，在开模备货前看清认证与退货暗礁。'}
+            </p>
 
-        <button
-          type="submit"
-          className="primary-submit"
-          disabled={loading || query.trim().length < 2}
-          style={isInquiry ? { gridColumn: '1 / -1', justifySelf: 'end' } : undefined}
-        >
-          {loading ? (
-            <>
-              <Loader2 size={15} className="spin" />
-              正在交叉验真...
-            </>
-          ) : isInquiry ? (
-            <>
-              <ShieldCheck size={15} />
-              启动询盘照妖镜
-            </>
-          ) : (
-            <>
-              <Search size={15} />
-              拉取双源开始研判
-            </>
-          )}
-        </button>
-      </form>
+            <div className="mode-pill-switch" role="tablist" aria-label="研判引擎模式">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isInquiry}
+                className={`mode-pill-btn ${!isInquiry ? 'active' : ''}`}
+                onClick={() => onModeSwitch('market')}
+              >
+                品类出海可行性研判
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isInquiry}
+                className={`mode-pill-btn ${isInquiry ? 'active' : ''}`}
+                onClick={() => onModeSwitch('inquiry')}
+              >
+                海外买家询盘 X 光验真
+              </button>
+            </div>
 
-      <div className="deck-footer">
-        <div className="preset-strip">
-          <span className="preset-label">湾区实测示范：</span>
-          {presets.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              className={`preset-chip ${activePresetKey === p.key ? 'active' : ''}`}
-              onClick={() => onSelectPreset(p)}
+            <form
+              className={`hero-command-box ${isInquiry ? 'is-inquiry' : ''}`}
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSubmit();
+              }}
             >
-              <span>{p.label}</span>
-              <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{p.tag}</span>
-            </button>
-          ))}
-        </div>
+              <div className="cmd-top-row">
+                <select
+                  className="cmd-select"
+                  value={region}
+                  onChange={(e) => onRegionChange(e.target.value as TargetRegion)}
+                  aria-label="选择目标出海航线"
+                >
+                  {REGIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
 
-        <div className="deck-options">
-          <label className="checkbox-label" title="跳过 24 小时服务端缓存，直接调用知乎全网搜索与站内搜索接口">
-            <input
-              type="checkbox"
-              checked={forceLive}
-              onChange={(e) => onToggleForceLive(e.target.checked)}
-            />
-            强制走知乎实时 API
-          </label>
-          <label className="checkbox-label" title="额外消耗 1 次知乎直答额度增强总结（当前普通账号每日限 2 次）">
-            <input
-              type="checkbox"
-              checked={useZhida}
-              onChange={(e) => onToggleUseZhida(e.target.checked)}
-            />
-            叠加知乎直答归纳
-          </label>
+                {!isInquiry && (
+                  <input
+                    type="text"
+                    className="cmd-input"
+                    value={query}
+                    onChange={(e) => onQueryChange(e.target.value)}
+                    placeholder="输入出海产品或细分赛道，如：深圳便携意式咖啡机、户外移动电源..."
+                  />
+                )}
+
+                {!isInquiry && (
+                  <button
+                    type="submit"
+                    className="cmd-submit-btn"
+                    disabled={loading || query.trim().length < 2}
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 size={15} className="spin" />
+                        双源推演中
+                      </>
+                    ) : (
+                      <>
+                        <Search size={15} />
+                        启动交叉验真
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {isInquiry && (
+                <div className="cmd-inquiry-wrap">
+                  <textarea
+                    className="cmd-textarea"
+                    value={query}
+                    onChange={(e) => onQueryChange(e.target.value)}
+                    placeholder="直接粘贴海外买家发来的英文/中文询盘原文（例如索要免费 DHL 样机、首单 100% OA 60 天账期、急单压底价等）..."
+                  />
+                  <div className="cmd-inquiry-actions">
+                    <span className="mono-hint">支持英文 / 繁体 / 简体商务函电逐句扫描</span>
+                    <button
+                      type="submit"
+                      className="cmd-submit-btn"
+                      disabled={loading || query.trim().length < 2}
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 size={15} className="spin" />
+                          X 光扫描中
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck size={15} />
+                          启动询盘照妖镜
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="cmd-bottom-bar">
+                <div className="preset-row">
+                  <span className="preset-caption">精选标杆案：</span>
+                  {presets.map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      className={`cmd-preset-chip ${activePresetKey === p.key ? 'active' : ''}`}
+                      onClick={() => onSelectPreset(p)}
+                    >
+                      <span>{p.label}</span>
+                      <ArrowUpRight size={12} />
+                    </button>
+                  ))}
+                </div>
+
+                <div className="cmd-toggles">
+                  <label className="cmd-check">
+                    <input
+                      type="checkbox"
+                      checked={forceLive}
+                      onChange={(e) => onToggleForceLive(e.target.checked)}
+                    />
+                    强制实时检索知乎
+                  </label>
+                  <label className="cmd-check">
+                    <input
+                      type="checkbox"
+                      checked={useZhida}
+                      onChange={(e) => onToggleUseZhida(e.target.checked)}
+                    />
+                    叠加知乎直答 AI
+                  </label>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div className="hero-right">
+            <WorldRouteMap activeRegion={region} onSelectRegion={onRegionChange} />
+          </div>
         </div>
       </div>
     </section>

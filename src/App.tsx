@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Compass, ExternalLink } from 'lucide-react';
 import type {
   AnalysisMode,
   AnalysisReport,
@@ -23,7 +23,10 @@ import {
 } from './api';
 import { HeaderBar, type ActiveTab } from './components/HeaderBar';
 import { ControlDeck } from './components/ControlDeck';
+import { AgentPipelineBar } from './components/AgentPipelineBar';
 import { RadarOverview } from './components/RadarOverview';
+import { ProfitSimulator } from './components/ProfitSimulator';
+import { InquiryXRayScanner } from './components/InquiryXRayScanner';
 import { EvidenceArena } from './components/EvidenceArena';
 import { ActionWorkbench } from './components/ActionWorkbench';
 import { HotExportTicker } from './components/HotExportTicker';
@@ -88,16 +91,15 @@ export default function App() {
     setActiveTab(initialTab);
     const initialPresetKey = initialTab === 'inquiry' ? 'inquiry-oem' : 'coffee-us-eu';
 
+    // 第一优先级：毫秒级本地接口先行渲染首屏沙盘，消除等待留白
     void (async () => {
       try {
-        const [st, presetList, defaultReport, hotRes, authRes] = await Promise.all([
-          getSystemStatus(),
+        const [presetList, defaultReport, hotRes, authRes] = await Promise.all([
           getPresets(),
           getPresetReport(initialPresetKey),
           getHotExportTopics(false),
           getAuthMe(),
         ]);
-        setStatus(st);
         setPresets(presetList);
         setReport(defaultReport);
         setActivePresetKey(defaultReport.presetKey);
@@ -112,9 +114,12 @@ export default function App() {
           void loadUserRadar();
         }
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : '初始化加载失败，请检查后端服务是否已启动');
+        setErrorMsg(err instanceof Error ? err.message : '初始化加载失败，请检查服务连接');
       }
     })();
+
+    // 第二优先级：异步刷新知乎实时配额，不阻塞首屏渲染
+    void refreshStatus();
   }, []);
 
   const handleSelectTab = async (tab: ActiveTab) => {
@@ -190,11 +195,30 @@ export default function App() {
 
   const handleSubmit = () => {
     const mode: AnalysisMode = activeTab === 'inquiry' ? 'inquiry' : 'market';
-    // 用户主动点提交时默认查询实时或缓存 API（除非未改预设且未勾选强制刷新）
     const matchedPreset = presets.find(
       (p) => p.key === activePresetKey && p.query.trim() === query.trim() && p.region === region
     );
     void executeAnalyze(mode, region, query, matchedPreset?.key, matchedPreset ? forceLive : true);
+  };
+
+  const handleRegionChange = (nextRegion: TargetRegion) => {
+    setRegion(nextRegion);
+    // 如果在市场模式下点击海图切到了东南亚，且当前在看预设，智能联动对应标杆预设体验更丝滑
+    if (activeTab === 'market' && nextRegion === 'sea' && activePresetKey === 'coffee-us-eu') {
+      const petPreset = presets.find((p) => p.key === 'pet-sea');
+      if (petPreset) {
+        void handleSelectPreset(petPreset);
+        return;
+      }
+    }
+    if (activeTab === 'market' && nextRegion === 'us_eu' && activePresetKey === 'pet-sea') {
+      const coffeePreset = presets.find((p) => p.key === 'coffee-us-eu');
+      if (coffeePreset) {
+        void handleSelectPreset(coffeePreset);
+        return;
+      }
+    }
+    setActivePresetKey(undefined);
   };
 
   const handleRefreshHotLive = async () => {
@@ -230,23 +254,24 @@ export default function App() {
     setRegion(nextRegion);
     setQuery(nextQuery);
     setActivePresetKey(undefined);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     void executeAnalyze('market', nextRegion, nextQuery, undefined, false);
   };
 
   const dataSourceBadge = (rep: AnalysisReport) => {
     if (rep.dataSource === 'live_api') return <span className="badge live">知乎实时双源 API</span>;
     if (rep.dataSource === 'cached_api') return <span className="badge cached">服务端 24h 缓存</span>;
-    return <span className="badge preset">湾区精选案例库</span>;
+    return <span className="badge preset">湾区标杆样本库</span>;
   };
 
   const engineBadge = (rep: AnalysisReport) => {
     if (rep.engineMode === 'llm_enhanced') return <span className="badge live">大模型深度归纳</span>;
     if (rep.engineMode === 'zhida_ai') return <span className="badge live">知乎直答 AI 增强</span>;
-    return <span className="badge cached">双源结构化引擎</span>;
+    return <span className="badge cached">双源结构化裁决引擎</span>;
   };
 
   return (
-    <>
+    <div className="app-root">
       <HeaderBar
         activeTab={activeTab}
         onSelectTab={(t) => void handleSelectTab(t)}
@@ -256,6 +281,29 @@ export default function App() {
         onDemoLogin={handleDemoLogin}
         onLogout={handleLogout}
       />
+
+      {activeTab !== 'radar' && (
+        <ControlDeck
+          mode={activeTab}
+          region={region}
+          query={query}
+          activePresetKey={activePresetKey}
+          presets={presets}
+          forceLive={forceLive}
+          useZhida={useZhida}
+          loading={analyzing}
+          onModeSwitch={(m) => void handleSelectTab(m)}
+          onRegionChange={handleRegionChange}
+          onQueryChange={(q) => {
+            setQuery(q);
+            setActivePresetKey(undefined);
+          }}
+          onToggleForceLive={setForceLive}
+          onToggleUseZhida={setUseZhida}
+          onSelectPreset={(p) => void handleSelectPreset(p)}
+          onSubmit={handleSubmit}
+        />
+      )}
 
       <main className="page-shell">
         {errorMsg && (
@@ -279,35 +327,7 @@ export default function App() {
           />
         ) : (
           <>
-            <ControlDeck
-              mode={activeTab}
-              region={region}
-              query={query}
-              activePresetKey={activePresetKey}
-              presets={presets}
-              forceLive={forceLive}
-              useZhida={useZhida}
-              loading={analyzing}
-              onRegionChange={(r) => {
-                setRegion(r);
-                setActivePresetKey(undefined);
-              }}
-              onQueryChange={(q) => {
-                setQuery(q);
-                setActivePresetKey(undefined);
-              }}
-              onToggleForceLive={setForceLive}
-              onToggleUseZhida={setUseZhida}
-              onSelectPreset={(p) => void handleSelectPreset(p)}
-              onSubmit={handleSubmit}
-            />
-
-            {analyzing && (
-              <section className="panel loading-strip">
-                <Loader2 size={18} className="spin" />
-                正在并行调取知乎全网搜索与知乎站内实战数据，生成五维通航雷达与双源对撞结论...
-              </section>
-            )}
+            <AgentPipelineBar loading={analyzing} report={report} />
 
             {report && !analyzing && (
               <>
@@ -320,17 +340,30 @@ export default function App() {
                   {report.dataSource === 'preset_demo' && (
                     <button
                       type="button"
-                      className="link-action"
+                      className="link-action primary-outline"
                       onClick={() =>
-                        void executeAnalyze(report.mode, report.region, report.query, report.presetKey, true)
+                        void executeAnalyze(
+                          report.mode,
+                          report.region,
+                          report.query,
+                          report.presetKey,
+                          true
+                        )
                       }
                     >
-                      实时拉取知乎双源更新本案
+                      立即调用知乎实时双源刷新本案
                     </button>
                   )}
                 </div>
 
                 <RadarOverview report={report} />
+
+                {report.mode === 'inquiry' ? (
+                  <InquiryXRayScanner inquiryText={report.query} />
+                ) : (
+                  <ProfitSimulator report={report} />
+                )}
+
                 <EvidenceArena report={report} />
                 <ActionWorkbench report={report} />
               </>
@@ -347,6 +380,22 @@ export default function App() {
           </>
         )}
       </main>
-    </>
+
+      <footer className="enterprise-footer">
+        <div className="footer-inner">
+          <div className="footer-brand">
+            <Compass size={16} />
+            <strong>海镜 SeaLens Enterprise</strong>
+            <span>· 知乎黑客松 S3「湾区共创季」AI × 出海赛道作品</span>
+          </div>
+          <div className="footer-links">
+            <span>知乎开放能力驱动：全网搜索 · 站内搜索 · 热榜 · 直答 · 黑客松 OAuth</span>
+            <a href="https://github.com/pkoill/sea-lens" target="_blank" rel="noreferrer">
+              GitHub 开源仓库 <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }

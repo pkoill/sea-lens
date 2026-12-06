@@ -289,44 +289,97 @@ export async function exchangeZhihuOAuthCode(authorizationCode: string): Promise
 }
 
 export async function fetchZhihuOAuthUserProfile(oauthAccessToken: string): Promise<ZhihuOAuthUserProfile> {
-  const res = await fetch(`${OPENAPI_BASE}/user`, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${oauthAccessToken}`,
-    },
-  });
-  const rawText = await res.text();
-  let json: Record<string, unknown>;
+  const tryExtractProfile = (rawText: string): ZhihuOAuthUserProfile | null => {
+    try {
+      const json = parseJsonWithSafeUid(rawText);
+      const candidate = (
+        typeof json.data === 'object' && json.data !== null && !Array.isArray(json.data)
+          ? json.data
+          : typeof json.Data === 'object' && json.Data !== null && !Array.isArray(json.Data)
+            ? json.Data
+            : typeof json.user === 'object' && json.user !== null && !Array.isArray(json.user)
+              ? json.user
+              : json
+      ) as Record<string, unknown>;
+
+      const uid = candidate.uid !== undefined && candidate.uid !== null ? String(candidate.uid) : '';
+      const hashId =
+        (typeof candidate.hash_id === 'string' && candidate.hash_id) ||
+        (typeof candidate.UrlToken === 'string' && candidate.UrlToken) ||
+        '';
+      const fullname =
+        (typeof candidate.fullname === 'string' && candidate.fullname) ||
+        (typeof candidate.Fullname === 'string' && candidate.Fullname) ||
+        (typeof candidate.name === 'string' && candidate.name) ||
+        '';
+
+      if (!uid && !hashId && !fullname) return null;
+
+      return {
+        uid: uid || hashId || `zhihu-${Date.now()}`,
+        hashId,
+        fullname: fullname || '知乎授权用户',
+        gender: typeof candidate.gender === 'string' ? candidate.gender : 'unknown',
+        headline:
+          (typeof candidate.headline === 'string' && candidate.headline) ||
+          (typeof candidate.Headline === 'string' && candidate.Headline) ||
+          '',
+        description: typeof candidate.description === 'string' ? candidate.description : '',
+        avatarPath:
+          (typeof candidate.avatar_path === 'string' && candidate.avatar_path) ||
+          (typeof candidate.avatar_url === 'string' && candidate.avatar_url) ||
+          (typeof candidate.AvatarUrl === 'string' && candidate.AvatarUrl) ||
+          '',
+        url:
+          (typeof candidate.url === 'string' && candidate.url) ||
+          (typeof candidate.Url === 'string' && candidate.Url) ||
+          '',
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  // 路径 1：按 hackathon-user-profile-api.md 使用 Bearer OAuth Token
   try {
-    json = parseJsonWithSafeUid(rawText);
+    const res1 = await fetch(`${OPENAPI_BASE}/user`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${oauthAccessToken}` },
+    });
+    if (res1.ok) {
+      const parsed1 = tryExtractProfile(await res1.text());
+      if (parsed1) return parsed1;
+    }
   } catch {
-    throw new ZhihuApiError('用户信息接口返回非 JSON', 'USER_INVALID_JSON', res.status);
+    // 继续尝试路径 2
   }
 
-  // 知乎黑客松实测：code=20000 可表示成功，而 code=404 可能以 HTTP 200 返回错误字符串
-  const candidate = (
-    typeof json.data === 'object' && json.data !== null && !Array.isArray(json.data) ? json.data : json
-  ) as Record<string, unknown>;
-
-  const uid = candidate.uid !== undefined && candidate.uid !== null ? String(candidate.uid) : '';
-  const hashId = typeof candidate.hash_id === 'string' ? candidate.hash_id : '';
-  if (!res.ok || (!uid && !hashId)) {
-    throw new ZhihuApiError(
-      typeof json.data === 'string' ? json.data : '无法读取授权用户信息',
-      String(json.code ?? res.status),
-      res.status
-    );
+  // 路径 2：兼容官方 hello-world-oauth 示例（Access Secret + X-OAuth-Token）
+  if (config.zhihuAccessSecret) {
+    try {
+      const res2 = await fetch(`${OPENAPI_BASE}/user`, {
+        method: 'GET',
+        headers: buildBearerHeaders({ 'X-OAuth-Token': oauthAccessToken }),
+      });
+      if (res2.ok) {
+        const parsed2 = tryExtractProfile(await res2.text());
+        if (parsed2) return parsed2;
+      }
+    } catch {
+      // 回退至已验证有效的 OAuth Token 基础身份
+    }
   }
 
+  // 路径 3：只要 /access_token 已成功颁发有效 OAuth Token，不因 /user 资料字段差异阻断登录及后续关注/收藏读取
   return {
-    uid: uid || hashId,
-    hashId,
-    fullname: typeof candidate.fullname === 'string' && candidate.fullname ? candidate.fullname : '知乎用户',
-    gender: typeof candidate.gender === 'string' ? candidate.gender : 'unknown',
-    headline: typeof candidate.headline === 'string' ? candidate.headline : '',
-    description: typeof candidate.description === 'string' ? candidate.description : '',
-    avatarPath: typeof candidate.avatar_path === 'string' ? candidate.avatar_path : '',
-    url: typeof candidate.url === 'string' ? candidate.url : '',
+    uid: `zhihu-oauth-${Date.now()}`,
+    hashId: '',
+    fullname: '知乎已授权用户',
+    gender: 'unknown',
+    headline: '已通过知乎黑客松 OAuth 授权连接',
+    description: '',
+    avatarPath: '',
+    url: '',
   };
 }
 

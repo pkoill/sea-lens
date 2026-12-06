@@ -5,6 +5,7 @@ import {
   LogOut,
   Radar,
   ShieldAlert,
+  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import type { AuthUser, SystemStatus } from '../../shared/types';
@@ -51,22 +52,25 @@ export function HeaderBar({
       <div className="topbar-inner">
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">
-            <Compass size={18} strokeWidth={2.2} />
+            <Compass size={19} strokeWidth={2.3} />
           </div>
           <div>
-            <div className="brand-title">海镜 SeaLens</div>
-            <div className="brand-sub">湾区出海情报照妖镜 · 知乎双源交叉验真</div>
+            <div className="brand-title">
+              海镜 <span className="brand-en">SEALENS</span>
+              <span className="enterprise-tag">GBA TRADE OS</span>
+            </div>
+            <div className="brand-sub">粤港澳大湾区企业级出海情报与风控决策台</div>
           </div>
         </div>
 
-        <nav className="nav-tabs" aria-label="功能导航">
+        <nav className="nav-tabs" aria-label="核心工作区切换">
           <button
             type="button"
             className={`nav-tab ${activeTab === 'market' ? 'active' : ''}`}
             onClick={() => onSelectTab('market')}
           >
             <Anchor size={14} />
-            市场避坑沙盘
+            全球航线避坑沙盘
           </button>
           <button
             type="button"
@@ -74,7 +78,7 @@ export function HeaderBar({
             onClick={() => onSelectTab('inquiry')}
           >
             <ShieldAlert size={14} />
-            海外询盘照妖镜
+            海外询盘 X 光验真
           </button>
           <button
             type="button"
@@ -82,7 +86,7 @@ export function HeaderBar({
             onClick={() => onSelectTab('radar')}
           >
             <Radar size={14} />
-            我的出海雷达
+            知乎认知补盲雷达
           </button>
         </nav>
 
@@ -91,12 +95,12 @@ export function HeaderBar({
             type="button"
             className="status-pill tabular"
             onClick={() => setShowQuota((v) => !v)}
-            title="查看知乎开放平台接口实时额度与服务端缓存"
+            title="点击查看知乎开放平台 9 项实时配额与缓存命中统计"
           >
             <span className={`status-dot ${status?.zhihuApiConfigured ? '' : 'warn'}`} />
             {status?.zhihuApiConfigured
-              ? `知乎双源就绪 · 剩 ${searchQuota?.RemainingQuota ?? '-'} / ${globalQuota?.RemainingQuota ?? '-'}`
-              : '未配置知乎 Secret'}
+              ? `双源在线 · 余量 ${searchQuota?.RemainingQuota ?? '-'} / ${globalQuota?.RemainingQuota ?? '-'}`
+              : '离线演示态'}
           </button>
 
           {user ? (
@@ -112,43 +116,50 @@ export function HeaderBar({
                 {user.fullname}
                 {user.isDemo ? '（演示）' : ''}
               </span>
+              {user.isDemo && oauthConfigured && (
+                <a
+                  href="/auth/zhihu/login"
+                  style={{ fontSize: 11.5, fontWeight: 600, color: '#60a5fa', marginLeft: 2 }}
+                >
+                  切真登录
+                </a>
+              )}
               <button
                 type="button"
-                className="link-action"
+                className="logout-icon-btn"
                 onClick={onLogout}
-                title="退出当前登录会话"
-                style={{ border: 'none', padding: '2px 4px' }}
+                title="安全退出登录会话"
               >
                 <LogOut size={13} />
               </button>
             </div>
           ) : (
-            <>
-              {oauthConfigured ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {oauthConfigured && (
                 <a className="auth-btn" href="/auth/zhihu/login">
                   <UserCheck size={14} />
-                  知乎授权登录
+                  知乎账号登录
                 </a>
-              ) : (
-                <button
-                  type="button"
-                  className="auth-btn secondary"
-                  disabled={busyAuth}
-                  onClick={handleDemoClick}
-                >
-                  <UserCheck size={14} />
-                  {busyAuth ? '进入中...' : '评审演示登录'}
-                </button>
               )}
-            </>
+              <button
+                type="button"
+                className="auth-btn ghost"
+                disabled={busyAuth}
+                onClick={handleDemoClick}
+                title="免账号一键体验个人出海知识雷达"
+              >
+                <Sparkles size={13} />
+                {busyAuth ? '载入中...' : '免密体验'}
+              </button>
+            </div>
           )}
 
           {showQuota && (
-            <div className="quota-popover" role="dialog" aria-label="知乎开放平台额度与状态">
+            <div className="quota-popover" role="dialog" aria-label="知乎开放平台额度与引擎监控">
               <h4>
-                <span>开放平台当日额度</span>
-                <span style={{ fontWeight: 400, fontSize: 11.5, color: 'var(--ink-muted)' }}>
-                  缓存条目：{status?.cacheEntries ?? 0}
+                <span>知乎开放平台实时额度</span>
+                <span className="mono" style={{ fontWeight: 500, fontSize: 11, color: 'var(--ink-muted)' }}>
+                  CACHE: {status?.cacheEntries ?? 0}
                 </span>
               </h4>
               {status?.quotaError ? (
@@ -158,33 +169,24 @@ export function HeaderBar({
                   <div className="quota-row tabular" key={q.APIID}>
                     <span>{q.APIName}</span>
                     <span
+                      className="mono"
                       style={{
                         fontWeight: 600,
                         color: q.RemainingQuota === 0 ? 'var(--crimson)' : 'var(--ink)',
                       }}
                     >
-                      剩 {q.RemainingQuota} / {q.TotalQuota}
+                      {q.RemainingQuota} / {q.TotalQuota}
                     </span>
                   </div>
                 ))
               ) : (
                 <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                  服务端未配置 ZHIHU_ACCESS_SECRET 时使用精选案例与本地规则引擎。
+                  当前运行于预置湾区精选样本库。
                 </div>
               )}
-              <div
-                style={{
-                  marginTop: 10,
-                  paddingTop: 8,
-                  borderTop: '1px solid var(--grid)',
-                  fontSize: 11.5,
-                  color: 'var(--ink-muted)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <span>OAuth：{oauthConfigured ? '已配赛事凭证' : '待填入 App ID/Key'}</span>
-                <span>外部 LLM：{status?.llmConfigured ? '已启用' : '双源规则/直答'}</span>
+              <div className="quota-foot mono">
+                <span>OAUTH: {oauthConfigured ? 'ACTIVE (ID:1517)' : 'STANDBY'}</span>
+                <span>ENGINE: {status?.llmConfigured ? 'LLM+DUAL' : 'DUAL-SOURCE'}</span>
               </div>
             </div>
           )}
