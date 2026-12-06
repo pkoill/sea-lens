@@ -32,12 +32,16 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '512kb' }));
 app.use(cookieParser());
 
-// 基础安全头
+// 基础安全头（放行知乎官方域名内嵌预览）
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://zhihu.com https://*.zhihu.com");
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'sea-lens' });
 });
 
 const AnalyzeSchema = z.object({

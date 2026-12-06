@@ -50,7 +50,10 @@ export const config: AppConfig = {
   llmBaseUrl: (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/+$/, ''),
   llmModel: (process.env.LLM_MODEL || 'gpt-4o-mini').trim(),
   demoLoginEnabled: process.env.DEMO_LOGIN_ENABLED !== 'false',
-  cacheFilePath: path.join(ROOT_DIR, 'data', 'cache.json'),
+  cacheFilePath:
+    process.platform === 'win32'
+      ? path.join(ROOT_DIR, 'data', 'cache.json')
+      : '/tmp/sealens-cache.json',
 };
 
 export function isOAuthConfigured(): boolean {
